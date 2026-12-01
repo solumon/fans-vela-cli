@@ -31,7 +31,7 @@ async function main(args: string[], terminal: TerminalUi) {
   }
   if (command === 'task') {
     if (rest[0] !== 'app') terminal.wait('正在查询开发任务')
-    else if (rest[1] === 'update') terminal.wait('正在处理应用更新内容')
+    else if (rest[1] === 'update') terminal.wait('正在处理应用更新')
     else terminal.wait('正在处理任务应用关联')
     return taskCommand(rest)
   }

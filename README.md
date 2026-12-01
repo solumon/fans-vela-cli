@@ -148,7 +148,7 @@ vela logout
 
 ## 预览与提交
 
-添加任务应用、更新应用内容、流转缺陷、更新评论和填报工时都使用同一套流程。
+添加任务应用、更新应用内容或版本号、流转缺陷、更新评论和填报工时都使用同一套流程。
 
 1. 先执行预览命令，核对目标和改动。使用 `--json` 可从结果中读取 `previewId`。
 2. 确认有需要提交的改动后，将这次预览返回的 `previewId` 赋给示例中的变量 `preview_id`。PowerShell 中使用 `$preview_id = '预览返回的值'`。用相同参数加上 `--apply "$preview_id"` 提交。
@@ -182,6 +182,15 @@ vela task app update 26 --app example-api --content "$content" --apply "$preview
 ```
 
 `update` 在任务的关联应用中按名称精确查找，也支持 `--app-id <应用ID>`。`--content` 接收完整的纯文本正文，支持换行。传入 `--content ''` 可预览清空已有正文。提交前 CLI 会重新读取旧内容，保存后回查对应关联记录。可以用 `vela task get 26 --json` 查看 `applications` 中的 `updateContent`。
+
+### 更新应用版本号
+
+```bash
+vela task app update 26 --app example-api --version 2.4.9 --json
+vela task app update 26 --app example-api --version 2.4.9 --apply "$preview_id" --json
+```
+
+`--version` 接受三段数字版本号，可补填空版本或替换已登记版本。每次更新选择 `--version` 或 `--content` 之一。版本号预览在 `appUpdate` 中返回 `field: "version"` 和新旧版本，提交后回查同一应用关联。
 
 ## 缺陷
 
@@ -271,7 +280,7 @@ vela hours submit --date 2026-11-06 --file entries.json --apply "$preview_id" --
 | `GET` | `/pmp/application/app/page` | `task app add --app` 按 `appName` 分页查找应用。 |
 | `GET` | `/pmp/application/app/get` | `task app add --app-id` 按 `id` 查找应用。 |
 | `POST` | `/pmp/dev-task-app/create` | `task app add --apply` 创建任务和应用的关联。 |
-| `PUT` | `/pmp/dev-task-app/update` | `task app update --apply` 在最新的关联记录中替换 `updateContent`。 |
+| `PUT` | `/pmp/dev-task-app/update` | `task app update --apply` 在最新的关联记录中修改 `updateContent` 或 `version`。 |
 
 ### 缺陷
 

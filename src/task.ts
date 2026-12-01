@@ -69,7 +69,7 @@ async function readTask(session: Session, id: string) {
 
 function parseAppCommand([action, ...args]: string[]) {
   if (action !== 'add' && action !== 'update') throw invalid('请使用 vela task app add 或 vela task app update，运行 vela task app 查看帮助。')
-  const actionOptions = action === 'add' ? '[--branch <分支>] [--version <版本>]' : '--content <正文>'
+  const actionOptions = action === 'add' ? '[--branch <分支>] [--version <版本>]' : '(--content <正文> | --version <版本>)'
   const usage = `请使用 vela task app ${action} <任务编号> (--app <应用名> | --app-id <应用ID>) ${actionOptions} [--apply <previewId>]。`
   const parsed = (() => {
     try {
@@ -100,16 +100,18 @@ function parseAppCommand([action, ...args]: string[]) {
   }
   const { apply, branch, version, content } = values
   if (apply !== undefined && !/^[0-9a-f]{64}$/.test(apply)) throw invalid('--apply 需要有效的 previewId。')
+  if (version !== undefined && !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw invalid('--version 须采用数字.数字.数字格式。')
+  }
   if (action === 'update') {
-    if (content === undefined || branch !== undefined || version !== undefined) throw invalid(usage)
-    return { action, devTaskId, selector, content, apply } as const
+    if (branch !== undefined || (content !== undefined && version !== undefined)) throw invalid(usage)
+    if (version !== undefined) return { action, devTaskId, selector, field: 'version', value: version, apply } as const
+    if (content !== undefined) return { action, devTaskId, selector, field: 'updateContent', value: content, apply } as const
+    throw invalid(usage)
   }
   if (content !== undefined) throw invalid(usage)
   const submitGitBranch = branch ?? 'dev'
   if (!/^[^\s\x00-\x1f\x7f]+$/.test(submitGitBranch)) throw invalid('--branch 需要有效的 Git 分支名。')
-  if (version !== undefined && !/^\d+\.\d+\.\d+$/.test(version)) {
-    throw invalid('--version 须采用数字.数字.数字格式。')
-  }
   return { action, devTaskId, selector, submitGitBranch, version, apply } as const
 }
 
@@ -167,8 +169,8 @@ export type TaskAppResult =
   | ({ ok: true; submitted: false } & TaskAppPreview)
   | { ok: true; submitted: true; taskApp: TaskAppPreview['taskApp']; association: Record<string, unknown> }
 
-async function updateAppContent(
-  { devTaskId, selector, content, apply }: Extract<AppCommand, { action: 'update' }>,
+async function updateApp(
+  { devTaskId, selector, field, value, apply }: Extract<AppCommand, { action: 'update' }>,
   read: Read,
   session: () => Session,
 ) {
@@ -178,7 +180,8 @@ async function updateAppContent(
   ]))
   const matches = links.filter(link => selector.appId === undefined
     ? link.appName === selector.appName : numericId(link.appId) === selector.appId)
-  const stale = () => new CliError('PREVIEW_STALE', '账号、关联应用或更新内容已变化，请重新预览。')
+  const label = field === 'version' ? '版本号' : '更新内容'
+  const stale = () => new CliError('PREVIEW_STALE', `账号、关联应用或${label}已变化，请重新预览。`)
   if (matches.length !== 1) {
     if (apply !== undefined) throw stale()
     if (!matches.length) throw new CliError('APP_NOT_FOUND', `任务 #${id} 下没有匹配的关联应用。`)
@@ -191,40 +194,45 @@ async function updateAppContent(
   const previous = matches[0]
   const associationId = numericId(previous.id)
   const appId = numericId(previous.appId)
-  const { appName, updateContent } = previous
+  const { appName } = previous
+  const before = previous[field]
   if (associationId === undefined || appId === undefined || typeof appName !== 'string' || !appName
     || (previous.devTaskId != null && numericId(previous.devTaskId) !== devTaskId)
-    || (updateContent != null && typeof updateContent !== 'string')) {
+    || (before != null && typeof before !== 'string')) {
     throw new CliError('API_ERROR', 'VELA 返回的关联应用数据格式有误。')
   }
 
   const appUpdate = {
-    devTaskId, taskName: task.taskName, appId, appName, associationId, before: updateContent ?? '', after: content,
+    devTaskId, taskName: task.taskName, appId, appName, associationId, before: before ?? '', after: value,
+    ...(field === 'version' ? { field } : {}),
   }
   const previewId = createHash('sha256').update(JSON.stringify(['task-app-update', account.id, appUpdate])).digest('hex')
   if (apply !== undefined && apply !== previewId) throw stale()
-  if (appUpdate.before === content) throw new CliError('APP_CONTENT_UNCHANGED', '更新内容已经是该正文。')
+  if (appUpdate.before === value) {
+    if (field === 'version') throw new CliError('APP_VERSION_UNCHANGED', '应用已登记该版本号。')
+    throw new CliError('APP_CONTENT_UNCHANGED', '更新内容已经是该正文。')
+  }
   if (apply === undefined) return { ok: true as const, submitted: false as const, appUpdate, previewId }
 
   try {
-    const result = await requestWithSession(session(), taskApps + '/update', { ...previous, updateContent: content }, 'PUT')
-    if (result === false) throw new CliError('API_ERROR', 'VELA 未接受本次更新内容修改。')
+    const result = await requestWithSession(session(), taskApps + '/update', { ...previous, [field]: value }, 'PUT')
+    if (result === false) throw new CliError('API_ERROR', `VELA 未接受本次${label}修改。`)
   } catch (error) {
     if (!(error instanceof CliError) || !['NETWORK_ERROR', 'SUBMIT_UNCERTAIN'].includes(error.code)) throw error
     // The PUT may have succeeded. Check the association before reporting the outcome.
   }
   const confirmed = await read(active => readTaskApps(active, id)).then(
     rows => rows.find(row => numericId(row.id) === associationId && numericId(row.appId) === appId
-      && (row.updateContent ?? '') === content),
+      && (row[field] ?? '') === value),
     () => undefined,
   )
   if (!confirmed) {
-    throw new CliError('SUBMIT_UNCERTAIN', `回查未能确认更新内容，请先用 vela task get ${id} 核对。`)
+    throw new CliError('SUBMIT_UNCERTAIN', `回查未能确认${label}，请先用 vela task get ${id} 核对。`)
   }
   return { ok: true as const, submitted: true as const, appUpdate, association: confirmed }
 }
 
-export type TaskAppUpdateResult = Awaited<ReturnType<typeof updateAppContent>>
+export type TaskAppUpdateResult = Awaited<ReturnType<typeof updateApp>>
 
 export async function taskCommand(args: string[]) {
   const [command, id] = args
@@ -249,7 +257,7 @@ export async function taskCommand(args: string[]) {
     }
 
     if (!app) return read(active => readTask(active, id))
-    if (app.action === 'update') return updateAppContent(app, read, () => session)
+    if (app.action === 'update') return updateApp(app, read, () => session)
     const add = app
     const preview = await read(active => prepareAppAdd(active, add))
     if (add.apply === undefined) return { ok: true, submitted: false, ...preview }

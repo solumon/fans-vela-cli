@@ -43,8 +43,9 @@ globalThis.fetch = async (address, init) => {
     assert.equal(init.method, 'PUT')
     assert.equal(new Headers(init.headers).get('Content-Type'), 'application/json')
     const payload = JSON.parse(init.body)
-    assert.equal(typeof payload.updateContent, 'string')
-    assert.deepEqual(payload, { ...currentAssociation, updateContent: payload.updateContent })
+    const field = payload.version !== currentAssociation.version ? 'version' : 'updateContent'
+    assert.equal(typeof payload[field], 'string')
+    assert.deepEqual(payload, { ...currentAssociation, [field]: payload[field] })
     appendFileSync(state + '.puts', JSON.stringify(payload) + '\n')
     if (mode === 'lost-before-write') throw new Error('connection reset')
     writeFileSync(state + '.updated', JSON.stringify(payload))
@@ -79,6 +80,8 @@ globalThis.fetch = async (address, init) => {
       const added = JSON.parse(readFileSync(state, 'utf8'))
       const updated = state + '.updated'
       currentAssociation = existsSync(updated) ? JSON.parse(readFileSync(updated, 'utf8')) : existing
+      if (mode === 'blank-version' && !existsSync(updated)) currentAssociation = { ...currentAssociation, version: null }
+      if (mode === 'changed-version') currentAssociation = { ...currentAssociation, version: '1.1.0' }
       if (mode === 'changed-content') currentAssociation = { ...currentAssociation, updateContent: '别人已更新' }
       if (mode === 'changed-branch') currentAssociation = { ...currentAssociation, submitGitBranch: 'release' }
       const results = [currentAssociation]

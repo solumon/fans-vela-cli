@@ -48,7 +48,7 @@ export function formatHelp(interactive: boolean) {
     section('开发任务'),
     entry('vela task get <任务编号>', '查看开发任务详情'),
     entry('vela task app add <任务编号> --app <应用名>', '预览添加应用'),
-    entry('vela task app update <任务编号>', '预览修改应用更新内容，运行 vela task 查看用法'),
+    entry('vela task app update <任务编号>', '预览修改应用更新内容或版本号，运行 vela task 查看用法'),
     '',
     section('缺陷'),
     entry('vela defect list', '查询当前由我处理的缺陷'),
@@ -94,8 +94,8 @@ export function formatTaskHelp() {
     '    [--branch <分支>] [--version <版本>] [--apply <previewId>] [--json]',
     '    分支默认 dev。先预览，确认后在原命令末尾加 --apply <previewId>。',
     '  vela task app update <任务编号> (--app <应用名> | --app-id <应用ID>)',
-    '    --content <正文> [--apply <previewId>] [--json]',
-    '    预览填写或替换更新内容，支持多行。确认后加 --apply <previewId> 提交并回查。',
+    '    (--content <正文> | --version <版本>) [--apply <previewId>] [--json]',
+    '    --content 支持多行正文。--version 接受三段数字版本号。确认后加 --apply <previewId> 提交并回查。',
   ].join('\n')
 }
 
@@ -254,17 +254,20 @@ function taskAppContent(value: string) {
 }
 
 export function formatTaskAppUpdate(result: TaskAppUpdateResult, columns: number | undefined) {
-  const { devTaskId, taskName, appId, appName, before, after } = result.appUpdate
+  const { devTaskId, taskName, appId, appName, before, after, field } = result.appUpdate
+  const label = field === 'version' ? '版本号' : '内容'
+  const titleLabel = field === 'version' ? '应用版本号' : '应用更新内容'
   const fields = [
     ['任务', `#${devTaskId}  ${terminalText(taskName)}`],
     ['应用', `#${appId}  ${terminalText(appName)}`],
-    ['原内容', taskAppContent(before)],
-    ['新内容', taskAppContent(after)],
+    [`原${label}`, taskAppContent(before)],
+    [`新${label}`, taskAppContent(after)],
   ]
   const width = Math.min(Math.max(columns || 80, 12), 100)
-  const table = formatTaskFields(fields, width, '应用更新内容')
-  if (result.submitted) return styleText(['bold', 'greenBright'], '✓ 已保存更新内容并回查确认') + '\n' + table
-  const title = styleText(['bold', 'yellowBright'], '应用更新内容预览 · 尚未提交')
+  const table = formatTaskFields(fields, width, titleLabel)
+  const savedLabel = field === 'version' ? label : '更新内容'
+  if (result.submitted) return styleText(['bold', 'greenBright'], `✓ 已保存${savedLabel}并回查确认`) + '\n' + table
+  const title = styleText(['bold', 'yellowBright'], `${titleLabel}预览 · 尚未提交`)
   return [title, table, '确认后，在原命令末尾加', `  --apply ${result.previewId}`].join('\n')
 }
 

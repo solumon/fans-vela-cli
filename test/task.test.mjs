@@ -76,7 +76,7 @@ test('displays task help and validates IDs before loading a session', t => {
   const help = run([])
   assert.equal(help.status, 0)
   assert.match(help.stdout, /vela task get/)
-  assert.match(help.stdout, /vela task app update .+\n +--content <正文>/)
+  assert.match(help.stdout, /vela task app update .+\n +\(--content <正文> \| --version <版本>\)/)
   const invalid = run(['get', '1.5'])
   assert.equal(invalid.status, 2)
   assert.equal(JSON.parse(invalid.stdout).error.code, 'INVALID_USAGE')
@@ -228,6 +228,51 @@ test('rejects stale app content previews and ambiguous or invalid input without 
   assert.equal(JSON.parse(run(['app', 'update', '26', '--app', 'report6', '--content', '新正文']).stdout).error.code, 'APP_NOT_FOUND')
   assert.equal(JSON.parse(run(['app', 'update', '26', '--app', 'demo', '--file', 'update.txt']).stdout).error.code, 'INVALID_USAGE')
   assert.deepEqual(puts(), [])
+})
+
+test('previews and updates an app version while preserving the latest unrelated fields', t => {
+  const { run, puts } = setup(t, 'active')
+  const args = ['app', 'update', '26', '--app-id', '10', '--version', '2.4.9']
+  const preview = JSON.parse(run(args).stdout)
+  assert.equal(preview.submitted, false)
+  assert.deepEqual(preview.appUpdate, {
+    devTaskId: 26, taskName: '测试任务', appId: 10, appName: 'demo', associationId: 9,
+    before: '1.0.0', after: '2.4.9', field: 'version',
+  })
+  const terminal = stripVTControlCharacters(run(args, 'terminal').stdout)
+  assert.match(terminal, /原版本号 +│ 1\.0\.0/)
+  assert.match(terminal, /新版本号 +│ 2\.4\.9/)
+
+  const confirmed = [...args, '--apply', preview.previewId]
+  for (const mode of ['changed-version', 'different-user']) {
+    assert.equal(JSON.parse(run(confirmed, mode).stdout).error.code, 'PREVIEW_STALE')
+  }
+  const contentArgs = ['app', 'update', '26', '--app-id', '10', '--content', '2.4.9']
+  assert.equal(JSON.parse(run([...contentArgs, '--apply', preview.previewId]).stdout).error.code, 'PREVIEW_STALE')
+  assert.equal(JSON.parse(run([...args, '--content', '正文']).stdout).error.code, 'INVALID_USAGE')
+  assert.equal(JSON.parse(run([...args.slice(0, -1), 'v2.4.9']).stdout).error.code, 'INVALID_USAGE')
+  assert.deepEqual(puts(), [])
+
+  const applied = run(confirmed, 'changed-content')
+  assert.equal(applied.status, 0, applied.stdout)
+  const result = JSON.parse(applied.stdout)
+  assert.equal(result.submitted, true)
+  assert.equal(result.association.version, '2.4.9')
+  assert.deepEqual(puts(), [{
+    id: 9, devTaskId: 26, appId: 10, appName: 'demo', submitGitBranch: 'dev',
+    version: '2.4.9', updateContent: '别人已更新', dbChanged: true,
+  }])
+  assert.equal(JSON.parse(run(args).stdout).error.code, 'APP_VERSION_UNCHANGED')
+})
+
+test('fills a missing app version', t => {
+  const { run } = setup(t, 'active')
+  const args = ['app', 'update', '26', '--app', 'demo', '--version', '2.4.9']
+  const preview = JSON.parse(run(args, 'blank-version').stdout)
+  assert.equal(preview.appUpdate.before, '')
+  const applied = run([...args, '--apply', preview.previewId], 'blank-version')
+  assert.equal(applied.status, 0, applied.stdout)
+  assert.equal(JSON.parse(applied.stdout).association.version, '2.4.9')
 })
 
 for (const mode of ['lost-after-write', 'lost-before-write']) {
