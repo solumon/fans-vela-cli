@@ -21,4 +21,4 @@ description: 查询 VELA 开发任务的「包含应用」，从应用目录定�
 3. 核对 `submitted: true` 及返回的 `association`。如果收到 `APP_ALREADY_LINKED` 或 `SUBMIT_UNCERTAIN`，先回查 `vela task get <任务编号> --json`，按应用 ID、提测分支和已指定的版本核对实际关联及关联 ID。`PREVIEW_STALE` 时重新查询并预览。按应用报告已加入并核实、已有匹配关联或未能加入及原因。
 4. 被更新内容技能调用时，将已核实的关联 ID、应用 ID、版本和提测分支交回调用方。加入确认仅授权关联操作，更新正文使用单独的预览和确认。
 
-命令不可用时查 `vela task app --help`。会话明确失效时请用户执行 `vela login` 扫码。
+命令不可用时查 `vela task app --help`。会话明确失效时请用户执行 `vela login`，在 Chrome 中输入账号密码并按提示完成验证。

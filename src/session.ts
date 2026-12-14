@@ -79,7 +79,7 @@ export async function loadSession(): Promise<Session> {
     if (session) return session
   } catch (error) {
     if (asObject(error).code === 'ENOENT') {
-      throw new CliError('LOGIN_REQUIRED', '请先运行 vela login 完成企微扫码。')
+      throw new CliError('LOGIN_REQUIRED', '请先运行 vela login 在 Chrome 中使用账号密码登录。')
     }
     if (error instanceof CliError) throw error
   }

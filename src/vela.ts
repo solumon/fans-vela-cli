@@ -1,6 +1,6 @@
 export const loginPage = 'https://vela.up366demo.cn/login?redirect=/index'
 const apiBase = 'https://vela-api.up366demo.cn/admin-api'
-export const wecomLoginUrl = apiBase + '/system/auth/wecom/login'
+export const passwordLoginUrl = apiBase + '/system/auth/login'
 
 export class CliError extends Error {
   constructor(public readonly code: string, message: string, public readonly exitCode = 1) {
@@ -42,14 +42,12 @@ export function unwrap(payload: unknown, status: number, operation: 'login' | Ap
     ? Number(code)
     : NaN
   const succeeded = result === 0 || result === 200
-  if ((operation === 'status' || operation === 'report-submit') && (status === 401 || result === 401)) {
-    throw new CliError('SESSION_EXPIRED', '登录会话已过期，请重新运行 vela login。')
-  }
-  if (operation === 'refresh' && [status, result].some(code => code === 400 || code === 401)) {
+  if (((operation === 'status' || operation === 'report-submit') && (status === 401 || result === 401))
+    || (operation === 'refresh' && [status, result].some(code => code === 400 || code === 401))) {
     throw new CliError('SESSION_EXPIRED', '登录会话已过期，请重新运行 vela login。')
   }
   if (operation === 'login' && status < 500 && Number.isSafeInteger(result) && !succeeded) {
-    throw new CliError('SCAN_REJECTED', `VELA 拒绝了本次登录（服务端代码 ${result}）。`)
+    throw new CliError('LOGIN_REJECTED', 'VELA 未接受本次登录，请查看网页提示后重试。')
   }
   if (operation === 'report-submit' && (status >= 500 || !Number.isSafeInteger(result))) {
     throw new CliError('SUBMIT_UNCERTAIN', 'VELA 未返回明确的提交结果。')

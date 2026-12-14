@@ -15,13 +15,34 @@ registerHooks({
 export const chromium = {
   async launch(options) {
     assert.deepEqual(options, { channel: 'chrome', headless: false })
+    const scenario = process.env.VELA_TEST_PASSWORD
+    let attempts = 0
     return {
+      isConnected: () => true,
       async newPage() {
         return {
           async goto() {},
-          waitForResponse: async () => ({ status: () => 200, json: async () => ({ code: 0, data: session }) }),
-          getByRole: () => ({ async click() {} }),
-          locator: () => ({ async waitFor() {} }),
+          isClosed: () => scenario === 'cancel',
+          async waitForResponse(matches, { timeout }) {
+            const base = 'https://vela-api.up366demo.cn/admin-api/system/auth/'
+            const response = (path, method) => ({ url: () => base + path, request: () => ({ method: () => method }) })
+            assert.equal(matches(response('login', 'POST')), true)
+            assert.equal(matches(response('login', 'OPTIONS')), false)
+            assert.equal(matches(response('wecom/login', 'POST')), false)
+            assert.ok(timeout > 0 && timeout <= (scenario ? 12_000 : 180_000))
+            if (scenario === 'timeout') throw new errors.TimeoutError()
+            if (scenario === 'cancel') throw new Error('Page closed')
+            if (scenario === 'retry' && attempts++ === 0) {
+              return { status: () => 200, json: async () => ({ code: 400, msg: 'sensitive-detail' }) }
+            }
+            const data = scenario === 'incomplete' ? { accessToken: session.accessToken } : session
+            return { status: () => 200, json: async () => ({ code: 0, data }) }
+          },
+          getByRole(role, options) {
+            assert.equal(role, 'tab')
+            assert.deepEqual(options, { name: '账号密码登录', exact: true })
+            return { async click() {} }
+          },
         }
       },
       async close() {},
@@ -35,6 +56,7 @@ globalThis.fetch = async (address, init) => {
   const token = new Headers(init.headers).get('Authorization')
   switch (url.pathname) {
     case '/admin-api/system/auth/get-permission-info':
+      if (process.env.VELA_TEST_PASSWORD === 'unverified') return reply({ user: {} })
       if (process.env.VELA_TEST_EXPIRED && token === `Bearer ${session.accessToken}`) {
         return Response.json({ code: 401 })
       }

@@ -15,7 +15,7 @@
 2. 在项目目录使用 Node.js 26，执行 npm ci、npm run build 和 npm link。Windows PowerShell 中使用 npm.cmd 和 vela.cmd。检查当前环境能运行 vela --help。如果本机缺少 Google Chrome，请告诉我。
 3. 安装工时技能时，Codex、Cursor、OpenCode 或 Hermes 使用 npm run install:skill。WorkBuddy 使用 npm run pack:release 生成技能 ZIP，告诉我 ZIP 的完整路径，供我在「上传技能」中导入。
 4. 如果我需要缺陷技能，在本仓库中使用 .agents/skills/fans-vela-defect。若要在其他工作区使用，复制整个目录到当前工具支持的技能目录，保留 references/。
-5. 核对 vela 命令和所需技能是否就绪，汇报安装位置。提示我在自己的终端运行 vela login 并用企业微信扫码，再运行 vela auth status 核对登录结果。
+5. 核对 vela 命令和所需技能是否就绪，汇报安装位置。提示我在自己的终端运行 vela login，在 Chrome 中用账号密码登录，再运行 vela auth status 核对登录结果。
 ```
 
 ## 你能怎么用
@@ -48,7 +48,7 @@
 
 ## 安装与构建
 
-需要 Node.js 26、Google Chrome 和可登录 VELA 的企业微信账号。
+需要 Node.js 26、Google Chrome 和 VELA 账号。
 
 ### macOS 和 Linux
 
@@ -72,13 +72,13 @@ npm.cmd ci
 npm.cmd run build
 npm.cmd link
 vela.cmd --help
-vela.cmd login --browser
+vela.cmd login
 vela.cmd auth status
 ```
 
 也可以从 [GitHub Releases](https://github.com/solumon/fans-vela-cli/releases/latest) 下载 CLI 安装包。在下载目录执行 `npm.cmd install -g .\vela-cli-0.2.0.tgz`，然后执行上面的 `vela.cmd` 命令。
 
-用企业微信扫描 `vela login` 显示的二维码并确认。登录后可用 `vela hours day` 查询当天工时，或用 `vela defect list` 查询当前处理人为自己的缺陷。
+在 Chrome 打开的 VELA 登录页输入账号和密码，按提示完成滑块验证。登录后可用 `vela hours day` 查询当天工时，或用 `vela defect list` 查询当前处理人为自己的缺陷。
 
 开发时可用 `npm run typecheck` 检查类型，`npm test` 构建并运行测试。
 
@@ -96,7 +96,7 @@ npm run pack:release
 
 ## AI 技能
 
-仓库在 `.agents/skills/` 下提供以下技能。运行技能的环境需要能调用 `vela` 并访问 VELA，每位使用者用自己的账号扫码登录。
+仓库在 `.agents/skills/` 下提供以下技能。运行技能的环境需要能调用 `vela` 并访问 VELA，每位使用者用自己的账号登录。
 
 | 技能 | 用途 |
 | --- | --- |
@@ -137,7 +137,9 @@ vela auth status
 vela logout
 ```
 
-`vela login` 在终端显示 VELA 的企业微信登录二维码。用企业微信扫码并确认后，CLI 向 VELA 核验当前账号，再保存本地会话。默认等待 180 秒，可用 `--timeout` 指定 10 至 900 秒，例如 `vela login --timeout 300`。如需在 Chrome 窗口中显示二维码，运行 `vela login --browser`。
+运行 `vela login`，在打开的 Chrome 窗口输入 VELA 用户名和密码，点击登录并手动完成滑块验证。若账号或密码有误，可在同一窗口内重试。请只在网页中输入密码，CLI 不保存密码。
+
+登录默认等待 180 秒，可用 `--timeout` 指定 10 至 900 秒，例如 `vela login --timeout 300`。登录后，CLI 向 VELA 核验当前账号，再保存本地会话。
 
 `auth status` 无需打开浏览器。它向 VELA 核验会话，访问令牌过期时尝试刷新。
 
@@ -254,15 +256,13 @@ vela hours submit --date 2026-11-06 --file entries.json --apply "$preview_id" --
 
 下表列出当前 CLI 使用的后端接口。API 基址为 `https://vela-api.up366demo.cn/admin-api`，表中的路径均相对于此基址。已登录的业务请求使用 `Authorization: Bearer <accessToken>`。
 
-扫码时，CLI 还会打开 VELA 登录页并读取企业微信二维码。登录页和企业微信二维码地址属于浏览器登录依赖，表中只列 VELA 后端接口。
-
 ### 认证与会话
 
-实现见[认证请求](src/vela.ts)和[扫码登录](src/browser-login.ts)。
+实现见[认证请求](src/vela.ts)和[浏览器登录](src/browser-login.ts)。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
-| `POST` | `/system/auth/wecom/login` | `login` 打开登录页并等待浏览器完成企业微信扫码，从该请求的响应读取 VELA 会话。 |
+| `POST` | `/system/auth/login` | `login` 等待用户在浏览器中输入账号密码并完成验证，从该请求的响应读取 VELA 会话。 |
 | `GET` | `/system/auth/get-permission-info` | 登录后及 `auth status` 核验账号。任务关联、缺陷和日报命令也用它获取当前用户。 |
 | `POST` | `/system/auth/refresh-token` | 访问令牌过期时，通过 `refreshToken` 查询参数换取新会话。 |
 | `POST` | `/system/auth/logout` | `logout` 注销服务端会话。 |
@@ -319,7 +319,7 @@ vela hours submit --date 2026-11-06 --file entries.json --apply "$preview_id" --
 
 ## AI 调用
 
-交互终端会显示表格、操作预览和等待动画。通过管道、重定向或添加 `--json` 运行查询和提交等业务命令时，执行结果会以单行 JSON 写到标准输出。帮助命令输出纯文本。二维码和扫码提示写到标准错误，登录令牌保存在本机。AI 可读取退出码以及结果中的 `error.code`，例如 `LOGIN_REQUIRED`、`SESSION_EXPIRED` 或 `NETWORK_ERROR`。
+交互终端会显示表格、操作预览和等待动画。通过管道、重定向或添加 `--json` 运行查询和提交等业务命令时，执行结果会以单行 JSON 写到标准输出。帮助命令输出纯文本。登录提示写到标准错误，登录令牌保存在本机。AI 可读取退出码以及结果中的 `error.code`，例如 `LOGIN_REQUIRED`、`SESSION_EXPIRED` 或 `NETWORK_ERROR`。
 
 成功退出码为 `0`，执行失败为 `1`，参数无效为 `2`。
 
@@ -328,5 +328,5 @@ vela hours submit --date 2026-11-06 --file entries.json --apply "$preview_id" --
 ```
 
 ```json
-{"ok":false,"error":{"code":"LOGIN_REQUIRED","message":"请先运行 vela login 完成企微扫码。"}}
+{"ok":false,"error":{"code":"LOGIN_REQUIRED","message":"请先运行 vela login 在 Chrome 中使用账号密码登录。"}}
 ```

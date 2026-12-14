@@ -5,7 +5,7 @@ description: 根据 VELA 开发任务的关联应用、提测分支和 Git 代�
 
 # VELA 应用更新内容
 
-从任务详情链接的 `id` 或用户提供的任务编号定位任务，使用当前 VELA CLI 会话执行 `vela task get <任务编号> --json`。从 `applications` 读取每条关联的 `id`、`appId`、`appName`、`version`、`submitGitBranch`、`submitGitCommit` 和 `updateContent`。用户指定应用时将范围限定为指定的应用。用户只问任务详情时回答对应问题。只发链接或要求起草时，生成预览。CLI 命令缺失时检查 `vela task app --help`，会话失效时提示用 `vela login` 扫码。
+从任务详情链接的 `id` 或用户提供的任务编号定位任务，使用当前 VELA CLI 会话执行 `vela task get <任务编号> --json`。从 `applications` 读取每条关联的 `id`、`appId`、`appName`、`version`、`submitGitBranch`、`submitGitCommit` 和 `updateContent`。用户指定应用时将范围限定为指定的应用。用户只问任务详情时回答对应问题。只发链接或要求起草时，生成预览。CLI 命令缺失时检查 `vela task app --help`，会话失效时提示用 `vela login`，在 Chrome 中输入账号密码并按提示完成验证。
 
 ## 目标应用尚未关联
 

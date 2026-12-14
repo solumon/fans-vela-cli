@@ -43,21 +43,22 @@ async function main(args: string[], terminal: TerminalUi) {
     return hoursCommand(rest)
   }
   if (command === 'login') {
-    let values: { timeout?: string; browser?: boolean }
+    let values: { timeout?: string }
     try {
       values = parseArgs({
         args: rest,
-        options: { timeout: { type: 'string' }, browser: { type: 'boolean' } },
+        // Accept the old --password flag without taking a password on the command line.
+        options: { timeout: { type: 'string' }, password: { type: 'boolean' } },
       }).values
     } catch {
-      throw new CliError('INVALID_USAGE', '请使用 vela login [--timeout 秒] [--browser]。', 2)
+      throw new CliError('INVALID_USAGE', '请使用 vela login [--timeout 秒]，密码只在 VELA 网页中输入。', 2)
     }
     const timeoutSeconds = Number(values.timeout ?? 180)
     if (!Number.isInteger(timeoutSeconds) || timeoutSeconds < 10 || timeoutSeconds > 900) {
       throw new CliError('INVALID_USAGE', '--timeout 必须是 10 至 900 之间的整数秒。', 2)
     }
     terminal.wait('正在打开 VELA 登录页')
-    const session = await browserLogin(timeoutSeconds, values.browser ?? false, terminal)
+    const session = await browserLogin(timeoutSeconds, terminal)
     terminal.wait('正在核验账号')
     const account = await accountFor(session)
     await withSessionLock(() => saveSession(session))

@@ -41,7 +41,7 @@ export function formatHelp(interactive: boolean) {
     section('VELA · 项目与工时'),
     '',
     section('账号'),
-    entry('vela login [--timeout 秒] [--browser]', '扫码登录'),
+    entry('vela login [--timeout 秒]', '在 Chrome 中使用账号密码登录'),
     entry('vela auth status', '查看登录账号'),
     entry('vela logout', '退出登录'),
     '',
@@ -66,7 +66,7 @@ export function formatHelp(interactive: boolean) {
     '  --help, -h    显示帮助',
     '  --json        输出单行 JSON，管道和重定向时自动使用',
     '',
-    '扫码默认等待 180 秒，--browser 可在 Chrome 中显示二维码。',
+    '登录默认等待 180 秒，请在网页中输入账号密码并按提示完成滑块验证。',
   ].join('\n')
 }
 

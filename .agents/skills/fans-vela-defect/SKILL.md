@@ -5,7 +5,7 @@ description: 在 VELA 缺陷列表（vela.up366demo.cn/pmp/defect）查询当前
 
 # VELA 缺陷
 
-使用项目提供的 `vela defect` 和当前 CLI 登录会话。调用时加 `--json`，根据 `ok`、`submitted` 和 `error.code` 判断结果。若返回 `LOGIN_REQUIRED` 或 `SESSION_EXPIRED`，请用户在终端运行 `vela login` 完成扫码。若当前版本没有 `defect` 子命令，提示更新 VELA CLI。若报「本地会话暂时不可用」，先检查会话锁。确认是沙箱禁止创建临时锁时，按工具审批机制重试原命令。
+使用项目提供的 `vela defect` 和当前 CLI 登录会话。调用时加 `--json`，根据 `ok`、`submitted` 和 `error.code` 判断结果。若返回 `LOGIN_REQUIRED` 或 `SESSION_EXPIRED`，请用户在终端运行 `vela login`，在 Chrome 中输入账号密码并按提示完成验证。若当前版本没有 `defect` 子命令，提示更新 VELA CLI。若报「本地会话暂时不可用」，先检查会话锁。确认是沙箱禁止创建临时锁时，按工具审批机制重试原命令。
 
 ## 查询
 

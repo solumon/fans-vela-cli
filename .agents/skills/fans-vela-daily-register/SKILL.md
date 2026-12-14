@@ -5,7 +5,7 @@ description: 在 VELA 工作日报（vela.up366demo.cn/pmp/dailyreport）查询�
 
 # VELA 工时登记
 
-使用项目提供的 `vela hours` 和当前 VELA CLI 会话。工时命令在非交互调用时输出单行 JSON，以 `ok`、`submitted` 和 `error.code` 判断结果。遇到 `LOGIN_REQUIRED` 或 `SESSION_EXPIRED` 时，请用户在终端运行 `vela login` 并完成扫码，再继续原请求。CLI 不可用时，参考项目 README 的安装与构建步骤。
+使用项目提供的 `vela hours` 和当前 VELA CLI 会话。工时命令在非交互调用时输出单行 JSON，以 `ok`、`submitted` 和 `error.code` 判断结果。遇到 `LOGIN_REQUIRED` 或 `SESSION_EXPIRED` 时，请用户在终端运行 `vela login`，在 Chrome 中输入账号密码并按提示完成验证，再继续原请求。CLI 不可用时，参考项目 README 的安装与构建步骤。
 
 ## 查询和准备
 
